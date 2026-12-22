@@ -1,0 +1,575 @@
+\documentclass[journal,12pt,onecolumn]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{figs/}}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{cite}
+\usepackage[breaklinks=true,hidelinks]{hyperref}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    columns=fullflexible,
+    showstringspaces=false
+}
+
+\title{Unmanned Ground Vehicle (UGV) -- Complete Progress Log}
+\author{IIT Hyderabad \\ \vspace{0.1cm}
+    Department of Electrical Engineering [ICDT] \\
+    \vspace{0.55cm}EE1010 \\ Maths For Electrical Engineering \\ \vspace{0.15cm} Prof. G.~V.~V. Sharma \\\vspace{0.8cm}
+    Jaideep Singh \hspace{4.3cm} Mudit Gupta \\ EE26BTECH11213 \hspace{2.8cm} EE26BTECH11216 \\\vspace{0.2cm}}
+\date{\today}
+
+\begin{document}
+
+    \maketitle
+
+    \section{Project Overview}
+    \label{sec:overview}
+    \noindent \textbf{Project Objective:} \\
+    To design, assemble, and upgrade a two-wheel differential drive Unmanned Ground Vehicle (\textbf{UGV}) driven by an \textbf{ESP32-WROOM-32} and an \textbf{L293D} quadruple half-H driver, featuring bidirectional DC motor actuation, hardware PWM speed modulation, a decoupled LM2596 DC-DC buck regulation stage, and a dedicated, custom-built \textbf{Android controller application} communicating over \textbf{Bluetooth Classic Serial (SPP)} with continuous manual control, speech-recognition commands, and communication-loss fail-safe stopping.
+
+    \noindent \textbf{Key Features:}
+    \begin{enumerate}
+        \item \textbf{Dual-Wheel Differential Drive:} Actuated by two $3\text{V--}6\text{V}$ DC TT gear motors ($1:48$ reduction ratio) driven by an L293D quadruple half-H driver IC.
+        \item \textbf{Custom Android Application (HMI):} Dedicated native Android controller (\texttt{UGV CONTROL}, package \texttt{com.muditgupta.ugvcontrol}) replacing the initial generic Dabble interface with manual directional buttons, four-level speed control, Bluetooth device management, and status feedback.
+        \item \textbf{Bluetooth Classic Serial (SPP) Architecture:} Wireless RFCOMM serial link to the ESP32 advertising as \texttt{UGV-ESP32}, using newline-terminated ASCII commands for movement, speed updates, and periodic heartbeats.
+        \item \textbf{Continuous Voice Control:} Integrated Android \texttt{SpeechRecognizer} configured for Indian English (\texttt{en-IN}) with automatic restart loops and stop-priority keyword matching.
+        \item \textbf{Communication-Loss Safety:} Verified disconnect-stop behavior backed by app-lifecycle safeguards (\texttt{onStop}/\texttt{onDestroy}), socket-error detection, and a $250\text{ ms}$ periodic heartbeat transmission loop paired with a proposed ESP32-side communication timeout.
+        \item \textbf{Hardware PWM Speed Regulation:} 8-bit resolution ($0\text{--}255$) at a $1\text{ kHz}$ switching frequency with four selectable presets (\textbf{130}, \textbf{180}, \textbf{220}, \textbf{255}) and directional trim calibration to eliminate motor trajectory drift.
+        \item \textbf{Decoupled Power Architecture:} Unregulated $8.08\text{V}$ motor bus paired with an adjustable LM2596 switching regulator tuned to $5.18\text{V}$ logic supply, eliminating brownout resets during transient motor inrush surges.
+    \end{enumerate}
+
+    \section{Components}
+    \label{sec:components}
+    \begin{itemize}
+        \item \textbf{ESP32-WROOM-32 Dev Module:} 1
+        \item \textbf{L293D Quadruple Half-H Driver IC:} 1
+        \item \textbf{DC TT Gear Motors ($3\text{V--}6\text{V}$, $1:48$ Gear Ratio):} 2
+        \item \textbf{UGV Chassis Kit (Drive Wheels, Caster Wheel, Acrylic Base Plates):} 1
+        \item \textbf{LM2596 DC-DC Buck Converter Module:} 1
+        \item \textbf{Rechargeable DC Battery Pack ($7.40\text{V--}8.40\text{V}$):} 1
+        \item \textbf{Solderless Breadboard:} 1
+        \item \textbf{Jumper Wires (Male-to-Male, Male-to-Female):} 25
+        \item \textbf{Micro-USB Programming Cable:} 1
+        \item \textbf{Android Smartphone (Bluetooth Classic \& Microphone):} 1
+    \end{itemize}
+
+    \newpage
+
+    \section*{Table of Contents}
+    \vspace{0.5cm}
+    \begin{enumerate}[itemsep=0.7em]
+        \item \hyperref[sec:overview]{Project Overview} \dotfill \pageref{sec:overview}
+        \item \hyperref[sec:components]{Components} \dotfill \pageref{sec:components}
+        \item \hyperref[sec:finished]{A Finished Look at the UGV} \dotfill \pageref{sec:finished}
+        \item \hyperref[sec:log]{\textbf{Project Progress Log and Engineering Challenges}} \dotfill \pageref{sec:log}
+        \begin{itemize}[itemsep=0.45em]
+            \item \hyperref[sec:phase1]{\textbf{Phase 1}: Understanding and Planning the Circuit} \dotfill \pageref{sec:phase1}
+            \item \hyperref[sec:phase2]{\textbf{Phase 2}: Constructing the Initial Circuit} \dotfill \pageref{sec:phase2}
+            \item \hyperref[sec:phase3]{\textbf{Phase 3}: Transitioning to Standalone Battery Powered Circuit} \dotfill \pageref{sec:phase3}
+            \item \hyperref[sec:phase4]{\textbf{Phase 4}: Supply Voltage Sag and Brownout Mitigation} \dotfill \pageref{sec:phase4}
+            \item \hyperref[sec:phase5]{\textbf{Phase 5}: Speed Calibration and Initial D-Pad Expansion} \dotfill \pageref{sec:phase5}
+            \item \hyperref[sec:phase6]{\textbf{Phase 6}: Migration to Bluetooth Classic Serial (SPP)} \dotfill \pageref{sec:phase6}
+            \item \hyperref[sec:phase7]{\textbf{Phase 7}: Custom Android Application Development} \dotfill \pageref{sec:phase7}
+            \item \hyperref[sec:phase8]{\textbf{Phase 8}: Communication-Loss Safety and Heartbeat Monitoring} \dotfill \pageref{sec:phase8}
+        \end{itemize}
+        \item \hyperref[sec:app_arch]{Custom Android Application and Wireless Architecture} \dotfill \pageref{sec:app_arch}
+        \item \hyperref[sec:dev_env]{Software Development Environment and Workflow} \dotfill \pageref{sec:dev_env}
+        \item \hyperref[sec:pinout]{Hardware Interfacing and Pin Allocation} \dotfill \pageref{sec:pinout}
+        \item \hyperref[sec:reflections]{Project Reflections and Learning Outcomes} \dotfill \pageref{sec:reflections}
+        \item \hyperref[sec:teamwork]{Teamwork and Acknowledgements} \dotfill \pageref{sec:teamwork}
+    \end{enumerate}
+
+    \newpage
+
+    \section{A Finished Look at the UGV}
+    \label{sec:finished}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.75\linewidth]{side-view.jpg}
+        \caption{Fully assembled two-wheel differential drive UGV with onboard ESP32, L293D driver, and power regulation module}
+        \label{fig:ugv_complete_view}
+    \end{figure}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.75\linewidth]{top-view.jpg}
+        \caption{Top-down layout showing motor driver routing, common ground distribution, and caster pivot alignment}
+        \label{fig:ugv_wiring_layout}
+    \end{figure}
+
+    \subsection*{System Operation and Teleoperation Evolution}
+    The Unmanned Ground Vehicle (UGV) operates on a two-wheel differential drive mechanism steered by two $3\text{V--}6\text{V}$ DC TT gear motors ($1:48$ reduction ratio) paired with a free-wheeling front caster wheel.
+
+    In the initial prototype (Part~1), wireless teleoperation was validated using the third-party \textbf{Dabble} mobile application (\texttt{<DabbleESP32.h>}, GamePad module in Digital Mode) with \texttt{Dabble.processInput()} polled inside the main super-loop. In the upgraded system documented here, the vehicle is controlled by a custom Android application (\texttt{UGV CONTROL}) communicating with the ESP32 (\texttt{UGV-ESP32}) over a \textbf{Bluetooth Classic Serial Port Profile (SPP)} RFCOMM link. This decouples the user interface entirely from third-party gamepads while adding voice operation, structured command framing, and connection-loss safety.
+
+    \subsection*{Hardware PWM Throttling and Directional Control}
+    Motor rotational speed is regulated using the ESP32's hardware LED PWM controller (\texttt{ledc}) operating at a switching frequency of $1\text{ kHz}$ with an $8\text{-bit}$ resolution ($0\text{--}255$ duty cycle range). These PWM signals are fed directly into the enable pins of the L293D quadruple half-H driver (Pin~1 for the Right motor and Pin~9 for the Left motor), while four dedicated GPIO lines dictate directional polarity across the internal H-bridge transistors.
+
+    Following the migration to the custom Android application, four vertically arranged speed buttons replaced the earlier Dabble face-button presets, updating the \textbf{Fast} preset from \textbf{230} to \textbf{220}:
+    \begin{itemize}
+        \item \textbf{Speed 1 -- SLOW:} \textbf{130}/255 ($\approx 51.0\%$ duty cycle) for delicate, low-speed navigation.
+        \item \textbf{Speed 2 -- NORMAL:} \textbf{180}/255 ($\approx 70.6\%$ duty cycle) --- default startup speed sent automatically upon Bluetooth connection.
+        \item \textbf{Speed 3 -- FAST:} \textbf{220}/255 ($\approx 86.3\%$ duty cycle) for faster cruising (adjusted from $230$ / $\approx 90.2\%$ in the earlier Dabble build).
+        \item \textbf{Speed 4 -- MAX:} \textbf{255}/255 ($100\%$ duty cycle) for full continuous drive rail output.
+    \end{itemize}
+
+    \section{Project Progress Log and Engineering Challenges}
+    \label{sec:log}
+
+    \subsection*{\textbf{Phase 1}: Understanding and Planning the Circuit}
+    \label{sec:phase1}
+    \begin{itemize}
+        \item \textbf{Objective:} Understand the mechanical and electrical architecture of the two-wheel differential drive UGV, interface the L293D dual H-bridge motor driver with the ESP32 microcontroller, and plan a dual-rail power distribution system to isolate digital logic from inductive motor noise.
+
+        \item \textbf{Driver Interfacing and Logic Levels:} Studied the mechanical assembly and driver interfacing guidelines from the reference repository. The L293D quadruple half-H driver features two separate power inputs: $V_{CC1}$ for internal logic circuitry ($4.5\text{V--}7.0\text{V}$) and $V_{CC2}$ for the high-current motor stage ($4.5\text{V--}36.0\text{V}$). Although the ESP32 operates at $3.3\text{V}$ logic levels, the L293D has an input high voltage threshold ($V_{IH}$) of $2.3\text{V}$, allowing direct GPIO drive without requiring external logic level shifters.
+
+        \item \textbf{Power Distribution and Ground Plane Strategy:} Preliminary analysis showed that DC gear motors draw significant inrush currents during startup and directional shifts. If shared across an unbuffered rail, these inductive spikes cause transient voltage drops that reset the microcontroller. To prevent interference, we planned two isolated power lines on the breadboard: an unregulated bus dedicated to the motor stage ($V_{CC2}$) and a regulated, low-noise bus for the ESP32 and logic stages ($V_{CC1}$). A single common ground bus tied all negative terminals together to maintain a uniform reference potential across the entire system.
+
+        \item \textbf{Assembly and Testing Roadmap:} To isolate faults systematically, we avoided assembling a fully untethered build right away. We established a phased testing approach to verify code execution, Bluetooth packet reception, and basic motor switching over a tethered USB connection first, before migrating the hardware to a standalone battery pack:
+        \begin{center}
+            \textbf{Working through USB initially} $\;\boldsymbol{\longrightarrow}\;$ \textbf{Moving the circuit to independently work from the battery}
+        \end{center}
+    \end{itemize}
+
+    \subsection*{\textbf{Phase 2}: Constructing the Initial Circuit}
+    \label{sec:phase2}
+    \begin{itemize}
+        \item \textbf{Objective:} To verify the operational integrity of all allotted components, confirm proper signal switching across the L293D motor driver, and validate basic motor rotation on bench power prior to assembling an autonomous power system.
+
+        \item \textbf{Initial Connections:} The hardware was assembled modularly on a solderless breadboard. Female-to-male jumper wires were routed from the ESP32 development board header pins down to the breadboard rows, while male-to-male jumpers established connections across the breadboard tie-points to the L293D driver IC. The two DC TT gear motors were connected to the driver output channels, and a common ground reference was established between the microcontroller ground and the driver ground pins. Broken solder on one of the motors was repaired and a fresh wire was attached. Voltage across both cells was verified. The \texttt{VIN} pin of the ESP32 was used to supply logic power to the L293D, measuring $5.28\text{V}$ when powered from a laptop or mobile phone through micro-USB.
+
+        \item \textbf{Sketch and Verification:} Board packages and libraries in the Arduino IDE were downloaded to support the ESP32 Dev Module and Dabble utility. A basic diagnostic sketch was uploaded to the ESP32 over a tethered USB cable to validate pin responses. With the robot chassis elevated off the bench surface to prevent runaway movement, the test routine toggled the direction and enable pins to confirm that forward, reverse, and stop commands operated each motor correctly.
+
+        \item \textbf{Dabble Teleoperation and D-Pad Verification:} Following low-level verification, the firmware was linked to the Dabble library to test wireless teleoperation. The system was temporarily powered directly from a mobile device via USB to evaluate untethered control logic before integrating the battery pack. All directional inputs from the digital GamePad D-pad (Up, Down, Left, Right) triggered the expected drive states reliably. However, physical drive tests revealed slight discrepancies between the speeds of the two DC TT motors, causing the vehicle to gently veer rather than follow an ideal straight line.
+    \end{itemize}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.6\linewidth]{ugv_testing_initial.jpg}
+        \caption{Initial circuit assembly and functional verification powered via tethered USB cable}
+        \label{fig:ugv_usb_test}
+    \end{figure}
+
+    \subsection*{\textbf{Phase 3}: Transitioning to Standalone Battery Powered Circuit}
+    \label{sec:phase3}
+    \begin{itemize}
+        \item \textbf{Objective:} To achieve standalone, untethered operation by transitioning from continuous USB power to an onboard rechargeable DC battery supply, while establishing a safe and stable voltage level for the L293D logic and ESP32 microcontroller.
+    \end{itemize}
+
+    \subsubsection*{Challenge 1: Voltage Regulation for L293D Logic and Power Architecture Selection}
+    \begin{itemize}
+        \item \textbf{Operating Voltage Constraints:} For safe and reliable operation, the L293D motor driver requires its logic supply pin ($V_{CC1}$, Pin~16) to remain strictly within the range of $4.5\text{V}$ to $7.0\text{V}$. Because the onboard battery pack delivers $\approx 8.08\text{V--}8.16\text{V}$, feeding raw battery power directly into the logic circuitry would exceed absolute maximum ratings and destroy the IC. A dedicated stepping and power distribution scheme had to be decided upon.
+
+        \item \textbf{Decision Making and Planning:} We evaluated three possible approaches to power the logic stage safely:
+        \begin{enumerate}
+            \item \textbf{Method 1 (Linear Voltage Regulator):} Connect the battery pack to an LM7805 regulator to produce a steady $5\text{V}$ output. This $5\text{V}$ line can be supplied directly to the ESP32 via its \texttt{VIN} pin (which feeds its onboard $3.3\text{V}$ LDO) and routed to Pin~16 ($V_{CC1}$) of the L293D for logic bias.
+            \item \textbf{Method 2 (DC-DC Buck Converter):} Integrate an adjustable step-down buck converter (such as the LM2596) to tune and step down the voltage with high power efficiency.
+            \item \textbf{Method 3 (External Secondary Power Supply):} Use an isolated secondary source, such as a separate power bank or an auxiliary multi-cell battery holder, dedicated exclusively to powering the microcontroller.
+        \end{enumerate}
+
+        \item \textbf{Design Selection:} To minimize chassis weight, conserve limited platform space, and maintain a clean, compact layout, Method~3 was discarded. Because an LM7805 linear regulator was readily available in the hostel, it was chosen as the immediate solution to begin transitioning the vehicle to standalone operation.
+
+        \item \textbf{Connection Mapping:} The LM7805 was placed across the top rows of the breadboard. The battery positive terminal was wired to the regulator input pin, the common ground was tied to the center pin, and the regulated $5\text{V}$ output pin was distributed to the ESP32 \texttt{VIN} header and Pin~16 of the L293D.
+
+        \item \textbf{Breadboard Modification and Direct ESP32 Mounting:} In the initial tethered setup, the ESP32 was connected via female-to-male jumper wires running to the breadboard. To minimize circuit volume and prevent loose, tangled, or easily broken jumper connections while the vehicle is in motion, we decided to mount the ESP32 directly onto the breadboard. However, the ESP32 development board has a wide form factor; when pressed across the central trough, it covered the tie-points on both sides, leaving no accessible pin rows for jumper wire insertion. To solve this, one of the detachable lateral power rails ($+$ and $\text{GND}$) was unclipped and removed from the breadboard. This freed up sufficient physical clearance, allowing the ESP32 to be seated firmly while leaving an entire column of breadboard tie-points exposed for clean, direct signal routing.
+
+        \begin{figure}[H]
+            \centering
+            \includegraphics[width=0.55\linewidth]{esp.jpg}
+            \caption{Direct mounting of the ESP32 onto the breadboard following the detachment of the lateral power rail}
+            \label{fig:esp_mount}
+        \end{figure}
+
+        \item \textbf{Voltage Verification and Final Hardware Integration:} The regulated output across the LM7805 was measured using a digital multimeter under no-load conditions, yielding a steady $5.13\text{V}$ and confirming proper voltage regulation. The output was then routed to the ESP32 \texttt{VIN} pin and Pin~16 ($V_{CC1}$) of the L293D for logic bias, while the raw $8.08\text{V}$ battery rail was connected to Pin~8 ($V_{CC2}$) for the motor driver stage.
+
+        \item \textbf{Firmware Update and Untethered Validation:} A new sketch matching the finalized breadboard pin assignments was uploaded to the ESP32. The micro-USB programming cable was then detached, and standalone untethered operation was evaluated on battery power alone.
+    \end{itemize}
+
+    \subsection*{\textbf{Phase 4}: Supply Voltage Sag and Brownout Mitigation}
+    \label{sec:phase4}
+
+    \subsubsection*{Challenge 2: Microcontroller Brownout Resets Under Motor Load}
+    \begin{itemize}
+        \item \textbf{Observed Issue:} When running untethered on battery power, the vehicle exhibited sluggish throttle response, high-speed stalling, immediate Bluetooth disconnection in the Dabble app, and spontaneous microcontroller reboots during motor direction reversals or rapid acceleration. Serial diagnostics confirmed that the ESP32's internal hardware brownout detector was being repeatedly tripped (\texttt{Brownout detector was triggered}).
+    \end{itemize}
+
+    \paragraph*{\textbf{Phase 4A: The Software-Only Approach (Register Masking)}}
+    Before altering the hardware circuit or introducing decoupling capacitors to the breadboard, an attempt was made to resolve the resets entirely at the firmware level by suppressing the brownout detector interrupt.
+    \begin{enumerate}
+        \item \textbf{Implementation:} The internal Real-Time Clock (RTC) controller register controlling brownout detection was cleared during \texttt{setup()} prior to peripheral initialization:
+    \end{enumerate}
+
+    \begin{lstlisting}[language=C++, caption={Suppressing Hardware Brownout Detection via RTC Register}]
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
+
+void setup() {
+  // Suppress internal hardware brownout detection
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
+
+  // Proceed with system initialization...
+}
+    \end{lstlisting}
+
+    \begin{itemize}
+        \item \textbf{Observed Behavior \& Failure Analysis:} While this routine successfully prevented the ESP32 from logging an explicit brownout abort message, it did not resolve physical system collapse:
+        \begin{itemize}
+            \item \textit{RF Radio Collapse:} Disabling the software detector cannot prevent physical voltage collapse. When the $5\text{V}$ rail sagged below $\approx 4.5\text{V}$, the onboard $3.3\text{V}$ Low-Dropout (LDO) regulator dropped out of regulation. The $2.4\text{ GHz}$ Bluetooth radio suffered instantaneous power loss, causing immediate disconnection whenever the motors engaged.
+            \item \textit{Processor Lockups and Core Panics:} Under heavy motor loads, the supply dropped below the minimum operating threshold of the internal flash memory and CPU core ($\approx 2.3\text{V--}2.5\text{V}$). Rather than executing a clean reboot, the processor encountered corrupted instruction fetches, silent hangs, and unhandled CPU exceptions.
+            \item \textit{Engineering Conclusion:} Suppressing the brownout detector merely silences the system alarm; it cannot compensate for a physical deficiency of charge on the power rail. Hardware-level stabilization was strictly mandatory.
+        \end{itemize}
+    \end{itemize}
+
+    \paragraph*{\textbf{Phase 4B: Passive Buffering vs.\ Fundamental Linear Bottlenecks}}
+    Prior to redesigning the regulator stage, the feasibility of passive buffering on the existing LM7805 circuit was evaluated:
+    \begin{enumerate}
+        \item \textbf{Decoupling Limitations:} Calculations for bulk electrolytic decoupling capacitors ($100\,\mu\text{F}$ to $470\,\mu\text{F}$) across the breadboard rails indicated that while a capacitor could absorb high-frequency commutation noise (sub-millisecond spikes), it could not sustain the rail during multi-millisecond motor stall spikes ($1.0\text{A--}1.5\text{A}$). The stored energy:
+        \begin{align}
+            E &= \frac{1}{2} C \left(V_{\text{nominal}}^2 - V_{\text{min}}^2\right)
+        \end{align}
+        was depleted within a fraction of a millisecond under continuous motor load.
+
+        \item \textbf{The LM7805 Dropout Barrier ($V_{\text{drop}} \ge 2.0\text{V}$):} The primary failure point remained the LM7805's internal pass-transistor architecture. Maintaining a regulated $5.0\text{V}$ output required $V_{\text{IN}} \ge 7.0\text{V}$ at all times. Because motor inrush currents through the battery's internal source resistance pulled the $8.08\text{V}$ pack below $7.0\text{V}$ during turns, the LM7805 inevitably dropped out of regulation, regardless of output capacitance.
+
+        \item \textbf{Thermal Throttling:} At an ESP32 peak RF draw of $\approx 240\text{ mA}$, linear power dissipation:
+        \begin{align}
+            P_D &= (V_{\text{IN}} - V_{\text{OUT}}) \cdot I_L \approx (8.08 - 5.00) \times 0.24 \approx 0.74\text{W}
+        \end{align}
+        caused rapid thermal rise in the un-heatsinked TO-220 package, forcing internal thermal protection to choke current delivery to the logic rail.
+    \end{enumerate}
+
+    \paragraph*{\textbf{Phase 4C: Hardware Migration to Switching Buck Regulation}}
+    The linear architecture was fully decommissioned in favor of an adjustable LM2596 DC-DC step-down switching converter operating at $150\text{ kHz}$ with $>85\%$ conversion efficiency.
+    \begin{enumerate}
+        \item \textbf{Bench Potentiometer Calibration:} To prevent accidental overvoltage to the microcontroller, the LM2596 was calibrated entirely unloaded. With the ESP32 and L293D removed, the $8.08\text{V}$ battery was connected across \texttt{IN+} and \texttt{IN-}. A digital multimeter was attached to \texttt{OUT+} and \texttt{OUT-}, and the 25-turn precision trimming potentiometer was dialed counter-clockwise through its initial dead band until the output stabilized at exactly $5.18\text{V}$. This provided clean headroom above the ESP32's onboard LDO dropout point ($4.5\text{V}$) while remaining safely below the L293D's maximum logic rating ($7.0\text{V}$).
+
+        \item \textbf{Physical Node Separation (Dual-Rail Strategy):} To eliminate inductive back-EMF coupling into the digital lines, the power bus was physically bifurcated using independent 5-hole breadboard terminal rows:
+        \begin{itemize}
+            \item \textbf{8.08V Motor Rail (Unregulated):} Dedicated strictly to LM2596 \texttt{IN+} and L293D Pin~8 ($V_{CC2}$).
+            \item \textbf{5.18V Logic Rail (Regulated):} Sourced from LM2596 \texttt{OUT+} strictly to ESP32 \texttt{VIN} and L293D Pin~16 ($V_{CC1}$).
+            \item \textbf{Common Star-Ground:} Battery negative, LM2596 ground terminals (\texttt{IN-}, \texttt{OUT-}), ESP32 \texttt{GND}, and L293D heat sink ground pins (Pins~4, 5, 12, 13) were bonded directly to the common ground rail to guarantee uniform reference potentials.
+        \end{itemize}
+    \end{enumerate}
+
+    \paragraph*{\textbf{Phase 4D: Final Two-Tier Solution}}
+    Stable, brownout-free operation was ultimately achieved through a combined hardware-and-software architecture:
+    \begin{itemize}
+        \item \textbf{Hardware Tier:} The LM2596 buck converter buffered the logic rail against primary battery sag, maintaining an uninterrupted $5.18\text{V}$ feed to the ESP32 onboard LDO.
+        \item \textbf{Software Tier:} Retaining \texttt{WRITE\_PERI\_REG(RTC\_CNTL\_BROWN\_OUT\_REG, 0);} in firmware served as a secondary defense, preventing ultra-short sub-millisecond commutation noise from triggering false-positive CPU aborts during full-throttle direction reversals.
+    \end{itemize}
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=0.75\linewidth]{buck-power.jpg}
+        \caption{Final two-tier power distribution architecture featuring the bench-calibrated LM2596 buck regulator}
+        \label{fig:buck_power_stage}
+    \end{figure}
+
+    \subsection*{\textbf{Phase 5}: Speed Calibration and Initial D-Pad Expansion}
+    \label{sec:phase5}
+    \begin{itemize}
+        \item \textbf{Objective:} Implement dynamic multi-tier speed throttling, program complete directional motion vectors via the initial Dabble digital GamePad, and eliminate directional tracking drift caused by physical motor speed discrepancies.
+
+        \item \textbf{Empirical Speed Calibration (Trim Multiplier):} Low-cost DC TT gear motors inherently exhibit slight mechanical and electrical tolerances in internal winding resistance, gearbox friction, and back-EMF constants. During straight-line verification runs, the left motor ran noticeably faster than the right motor, causing the UGV to veer right under identical PWM duty cycles. Through systematic floor trials, a trim factor of \textbf{0.96} for the left motor was determined to produce balanced straight-line tracking:
+        \begin{align}
+            \text{PWM}_{\text{Left}} &= \text{int}\left(\text{PWM}_{\text{nominal}} \times 0.96\right) \\
+            \text{PWM}_{\text{Right}} &= \text{PWM}_{\text{nominal}}
+        \end{align}
+
+        \item \textbf{Initial D-Pad Motion Vector Implementation:} The directional pad governed the full differential drive state machine:
+        \begin{itemize}
+            \item \textbf{Forward (UP):} Both H-bridges energized forward with the left channel scaled by the $0.96$ trim factor.
+            \item \textbf{Reverse (DOWN):} Both H-bridges energized in reverse with balanced trim scaling.
+            \item \textbf{Spin Left (LEFT):} Right motor forward and left motor reverse at symmetric unscaled speeds (zero-radius counter-clockwise pivot).
+            \item \textbf{Spin Right (RIGHT):} Left motor forward and right motor reverse at symmetric unscaled speeds (zero-radius clockwise pivot).
+            \item \textbf{Active Dynamic Braking (IDLE):} Directional inputs (IN1--IN4) grounded (\texttt{LOW}) and PWM duty cycles forced to zero to brake the motors and prevent inertia rollout.
+        \end{itemize}
+
+        \item \textbf{Initial Multi-Tier Throttle Mapping (Dabble Stage):} Cross ($\times$) = \textbf{180} (default cruise), Square ($\square$) = \textbf{130} (slow crawl), Triangle ($\triangle$) = \textbf{230} (fast dash), and Circle ($\bigcirc$) = \textbf{255} (maximum throttle).
+    \end{itemize}
+
+    \subsection*{\textbf{Phase 6}: Migration to Bluetooth Classic Serial (SPP)}
+    \label{sec:phase6}
+    \begin{itemize}
+        \item \textbf{Objective:} Replace the dependency on the third-party Dabble GamePad mobile app with an open, direct serial Bluetooth communication link capable of serving a custom Android application.
+    \end{itemize}
+
+    \subsubsection*{Challenge 3: Protocol Compatibility Between DabbleESP32 and Custom Android Control}
+    \begin{itemize}
+        \item \textbf{Initial BLE / Dabble Approach:} The initial implementation explored the \texttt{DabbleESP32} library and its Bluetooth Low Energy (BLE) GamePad communication model. When transitioning toward a custom-built Android application, a compatibility mismatch emerged between Dabble's proprietary GamePad frame structure and a direct serial-socket communication stack on Android.
+
+        \item \textbf{Migration to Bluetooth Classic Serial (SPP):} To obtain a clean, bidirectional, low-overhead byte stream compatible with standard Android RFCOMM sockets, we switched to ESP32 Bluetooth Classic Serial (\texttt{BluetoothSerial}). The vehicle advertises itself using the fixed device name \texttt{UGV-ESP32}, and the Android client opens an RFCOMM socket using the standard Serial Port Profile UUID (\texttt{00001101-0000-1000-8000-00805F9B34FB}).
+
+        \item \textbf{Command Framing Verification:} All commands from the Android controller are transmitted as UTF-8, newline-terminated ASCII tokens (\texttt{"\$command\textbackslash n"}) via \texttt{BluetoothController.kt} and \texttt{CommandManager.kt}, while a background reader thread listens for newline-terminated responses (updating the status banner for lines prefixed with \texttt{STATUS:}). Note that while the Android-side protocol is confirmed directly from source code, the ESP32-side sketch (\texttt{.ino}) parsing logic should be cross-checked whenever updating firmware.
+    \end{itemize}
+
+    \subsection*{\textbf{Phase 7}: Custom Android Application (\texttt{UGV CONTROL}) Development}
+    \label{sec:phase7}
+    \begin{itemize}
+        \item \textbf{Objective:} Design and build a dedicated native Android Human-Machine Interface (HMI) that integrates manual directional control, four-level speed presets, Bluetooth pairing/connection management, and hands-free voice control without requiring firmware edits during driving.
+
+        \item \textbf{Interface Layout and Control Modes:} Built programmatically in \texttt{MainActivity.kt} using a dark slate theme (background \texttt{\#101820}, teal headings \texttt{\#80CBC4}, status text \texttt{\#B0BEC5}), the single-screen HMI organizes controls into four clear zones:
+        \begin{enumerate}
+            \item \textbf{Top Bar \& Bluetooth Control:} Displays the \texttt{UGV CONTROL} header and a \texttt{BT} / \texttt{BT ON} button at the top-right. Tapping opens an \texttt{AlertDialog} listing paired Android Bluetooth devices so the operator can connect to \texttt{UGV-ESP32}. Runtime \texttt{BLUETOOTH\_CONNECT} permission checks (Android 12+, API~31+) and Bluetooth-enable prompts are handled cleanly before socket creation.
+            \item \textbf{Five-Button Directional Pad:} A $3 \times 3$ \texttt{GridLayout} providing \textbf{Forward} ($\uparrow$), \textbf{Backward} ($\downarrow$), \textbf{Left} ($\leftarrow$), \textbf{Right} ($\rightarrow$), and central \textbf{STOP} buttons. Buttons use click-triggered (\texttt{setOnClickListener}) latched command transmission, maintaining continuous motion until another direction or \textbf{STOP} is commanded.
+            \item \textbf{Four-Level Vertical Speed Selector:} Four vertically stacked buttons (\texttt{1 SLOW}, \texttt{2 NORMAL}, \texttt{3 FAST}, \texttt{4 MAX}) corresponding to PWM values \textbf{130}, \textbf{180}, \textbf{220}, and \textbf{255}. Active preset highlighting uses full opacity (\texttt{alpha = 1.0f}) versus dimmed inactive buttons (\texttt{alpha = 0.55f}).
+            \item \textbf{Status Readouts \& Voice Toggle:} Live text indicators show Bluetooth connection state, current movement state, and active speed profile above a full-width microphone toggle button (\texttt{MICROPHONE OFF} / \texttt{VOICE ON -- TAP TO STOP}).
+        \end{enumerate}
+
+        \item \textbf{Continuous Speech-Recognition Integration:} Implemented in \texttt{VoiceController.kt} using Android's \texttt{SpeechRecognizer} API configured with \texttt{LANGUAGE\_MODEL\_FREE\_FORM}, locale \texttt{en-IN} (Indian English), \texttt{EXTRA\_MAX\_RESULTS = 3}, and \texttt{EXTRA\_PARTIAL\_RESULTS = false}. Once active (guarded by \texttt{RECORD\_AUDIO} permission and an active Bluetooth connection), the recognizer automatically restarts recognition sessions ($300\text{ ms}$ initial delay, $400\text{ ms}$ after results, $600\text{ ms}$ after non-permission errors, and $1000\text{ ms}$ on unexpected exceptions). Tapping the toggle off terminates listening and immediately transmits a \textbf{STOP} (\texttt{S}) command.
+
+        \item \textbf{Priority-Based Voice Parsing:} \texttt{CommandManager.kt} evaluates the top recognized transcript using case-insensitive word-boundary regular expressions (\texttt{(?<![a-z])phrase(?![a-z])}). Safety stop keywords (\textit{stop}, \textit{halt}, \textit{freeze}) are checked first so emergency halts take strict priority if multiple words appear in one utterance.
+    \end{itemize}
+
+    \subsection*{\textbf{Phase 8}: Communication-Loss Safety and Heartbeat Monitoring}
+    \label{sec:phase8}
+    \begin{itemize}
+        \item \textbf{Objective:} Ensure the UGV cannot continue driving indefinitely if the mobile controller disconnects, exits unexpectedly, or loses RF link quality.
+
+        \item \textbf{Tested Disconnect-Stop Safeguard:} End-to-end disconnect tests confirmed that the vehicle halts as intended when the Bluetooth connection drops unexpectedly. On the Android side, three layers reinforce this fail-safe:
+        \begin{enumerate}
+            \item \textbf{Intentional Disconnect:} Calling \texttt{BluetoothController.disconnect()} transmits \texttt{S\textbackslash n} before closing the RFCOMM socket and stopping the heartbeat scheduler.
+            \item \textbf{App Lifecycle Safety:} \texttt{MainActivity.onStop()} halts the vehicle (\texttt{commands.stop()}) and stops voice recognition whenever the application moves into the background; \texttt{onDestroy()} invokes \texttt{bluetooth.disconnect()}.
+            \item \textbf{Socket Error Detection:} Any \texttt{IOException} during writes or termination of the reader thread immediately closes the socket, updates UI state to disconnected, and disables voice capture.
+        \end{enumerate}
+
+        \item \textbf{Heartbeat-Based Connection Monitoring:} To detect silent wireless dropouts even when no new movement command is sent, a single-thread \texttt{ScheduledExecutorService} in \texttt{BluetoothController.kt} transmits a heartbeat token (\texttt{H\textbackslash n}) every \textbf{250~ms}. The proposed firmware-side safety configuration applies a communication timeout of approximately \textbf{1.2~seconds}, halting all motors if periodic heartbeats cease longer than that threshold (to be verified directly in the finalized ESP32 \texttt{.ino} firmware).
+    \end{itemize}
+
+    \newpage
+
+    \section{Custom Android Application and Wireless Architecture}
+    \label{sec:app_arch}
+
+    \subsection{System Responsibility Partitioning}
+    Separating user-interface processing from real-time actuation keeps the firmware compact and deterministic while isolating mobile UI changes from embedded motor logic:
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Functional Partitioning Between Android HMI and ESP32 Controller}
+        \label{tab:arch_split}
+        \begin{tabularx}{\linewidth}{|l|X|}
+            \hline
+            \textbf{Subsystem} & \textbf{Assigned Responsibilities} \\ \hline
+            \textbf{Android App} (\texttt{UGV CONTROL}) & Accepts manual touch inputs; runs \texttt{en-IN} continuous speech recognition; maps actions and phrases to serial tokens; manages Bluetooth pairing/RFCOMM sockets; transmits $250\text{ ms}$ heartbeats; displays live connection, movement, speed, and \texttt{STATUS:} feedback; sends stop on pause/exit. \\ \hline
+            \textbf{ESP32-WROOM-32} (\texttt{UGV-ESP32}) & Advertises Bluetooth Classic SPP; receives and parses serial movement/speed/heartbeat tokens; drives L293D H-bridge direction GPIOs; generates $1\text{ kHz}$ 8-bit LEDC PWM enable signals; enforces stopping behavior and communication-loss timeout safety. \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \subsection{Android Application Module Structure}
+    The Android project (\texttt{com.muditgupta.ugvcontrol}) is organized into four core Kotlin classes implementing classic Android Views inside \texttt{Activity}:
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Core Kotlin Modules in the \texttt{UGV CONTROL} Android Project}
+        \label{tab:android_modules}
+        \begin{tabularx}{\linewidth}{|l|X|}
+            \hline
+            \textbf{Source File} & \textbf{Role and Key Implementation Details} \\ \hline
+            \texttt{MainActivity.kt} & Builds dark-theme UI programmatically (\texttt{GridLayout} D-pad, vertical speed bar, \texttt{BT} dialog, mic button); handles \texttt{BLUETOOTH\_CONNECT} / \texttt{RECORD\_AUDIO} permissions; transmits active speed preset on connect; enforces stop on \texttt{onStop()}/\texttt{onDestroy()}. \\ \hline
+            \texttt{BluetoothController.kt} & Manages bonded-device discovery, background RFCOMM socket connection (SPP UUID \texttt{00001101-0000-1000-8000-00805F9B34FB}), thread-safe UTF-8 line writes, $250\text{ ms}$ heartbeat executor (\texttt{H\textbackslash n}), background response reader, and graceful disconnect (\texttt{S\textbackslash n}). \\ \hline
+            \texttt{CommandManager.kt} & Validates movement commands (\texttt{F}, \texttt{B}, \texttt{L}, \texttt{R}, \texttt{S}) and PWM speed bounds ($0\text{--}255$); formats \texttt{V:\textit{n}} updates; executes stop-priority regex matching on recognized voice phrases; tracks command/speed state labels. \\ \hline
+            \texttt{VoiceController.kt} & Wraps Android \texttt{SpeechRecognizer} for \texttt{en-IN} free-form recognition with automatic restart scheduling, error recovery, and instant halt on missing microphone permission. \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \noindent \textit{Note:} Standard Android Studio template files (\texttt{Color.kt}, \texttt{Theme.kt}, \texttt{Type.kt}) remain in the \texttt{ui.theme} package for project structure compatibility, although the active UI is rendered directly using classic Android Views in \texttt{MainActivity.kt}.
+
+    \subsection{Serial Communication Protocol (SPP)}
+    Table~\ref{tab:spp_protocol} lists the newline-terminated command protocol implemented by the Android application. (Exact server-side parsing and timeout durations should be confirmed against the latest ESP32 \texttt{.ino} firmware prior to future edits.)
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Bluetooth Classic SPP Command Protocol (UTF-8, Newline-Terminated)}
+        \label{tab:spp_protocol}
+        \begin{tabularx}{\linewidth}{|c|c|X|}
+            \hline
+            \textbf{Token} & \textbf{Direction} & \textbf{Purpose / Behavior} \\ \hline
+            \texttt{F} & App $\rightarrow$ ESP32 & Continuous forward movement \\ \hline
+            \texttt{B} & App $\rightarrow$ ESP32 & Continuous backward movement \\ \hline
+            \texttt{L} & App $\rightarrow$ ESP32 & Left turn (zero-radius counter-clockwise pivot) \\ \hline
+            \texttt{R} & App $\rightarrow$ ESP32 & Right turn (zero-radius clockwise pivot) \\ \hline
+            \texttt{S} & App $\rightarrow$ ESP32 & Stop all motors (also sent on disconnect and app pause) \\ \hline
+            \texttt{V:\textit{n}} & App $\rightarrow$ ESP32 & Set motor PWM speed level ($n \in [0, 255]$, e.g., \texttt{V:180}) \\ \hline
+            \texttt{H} & App $\rightarrow$ ESP32 & Heartbeat keep-alive sent every $250\text{ ms}$ (proposed timeout $\approx 1.2\text{ s}$) \\ \hline
+            \texttt{STATUS:...} & ESP32 $\rightarrow$ App & Optional status telemetry line displayed in the app status bar \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \subsection{Speed Presets and Voice Command Mappings}
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Configured Four-Level Speed Control Presets}
+        \label{tab:speed_levels}
+        \begin{tabularx}{\linewidth}{|l|c|c|c|X|}
+            \hline
+            \textbf{UI Button} & \textbf{PWM Value} & \textbf{Duty Cycle} & \textbf{Prior Dabble Value} & \textbf{Description} \\ \hline
+            Speed 1 (\texttt{SLOW}) & 130 & $\approx 51.0\%$ & 130 & Lowest available speed for precision maneuvering \\ \hline
+            Speed 2 (\texttt{NORMAL}) & 180 & $\approx 70.6\%$ & 180 & Default startup / medium-low cruising speed \\ \hline
+            Speed 3 (\texttt{FAST}) & 220 & $\approx 86.3\%$ & 230 & Medium-high cruising speed \\ \hline
+            Speed 4 (\texttt{MAX}) & 255 & $100.0\%$ & 255 & Maximum configured PWM duty cycle \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Supported Voice Commands (\texttt{en-IN}, Evaluated in Priority Order)}
+        \label{tab:voice_cmds}
+        \begin{tabularx}{\linewidth}{|c|c|c|X|}
+            \hline
+            \textbf{Priority} & \textbf{Action} & \textbf{Command} & \textbf{Matched Keywords (Word-Boundary Regex)} \\ \hline
+            1 & Stop Vehicle & \texttt{S} & \textit{stop}, \textit{halt}, \textit{freeze} \\ \hline
+            2 & Move Backward & \texttt{B} & \textit{backward}, \textit{backwards}, \textit{reverse}, \textit{go back} \\ \hline
+            3 & Move Forward & \texttt{F} & \textit{forward}, \textit{ahead}, \textit{go forward} \\ \hline
+            4 & Turn Left & \texttt{L} & \textit{left}, \textit{turn left} \\ \hline
+            5 & Turn Right & \texttt{R} & \textit{right}, \textit{turn right} \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \subsection{Current and Proposed Dual-Radio Architecture}
+    For future live-video integration on the same \texttt{ESP32-WROOM-32} module, a dual-channel wireless design is proposed:
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Current and Planned Wireless Communication Channels}
+        \label{tab:wireless_future}
+        \begin{tabularx}{\linewidth}{|l|l|X|}
+            \hline
+            \textbf{Channel} & \textbf{Status} & \textbf{Intended Responsibility} \\ \hline
+            Bluetooth Classic (SPP) & Implemented & Real-time movement commands, speed updates, and heartbeat monitoring \\ \hline
+            Wi-Fi & Proposed (Future) & Live camera video stream transmission (coexistence with continuous Bluetooth control still requires RF throughput and latency testing) \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \newpage
+
+    \section{Software Development Environment and Workflow}
+    \label{sec:dev_env}
+
+    \subsection{Toolchain Configuration}
+    All embedded firmware and mobile application development is performed on an \textbf{Ubuntu Linux} workstation, maintaining the ESP32 sketch and the Android Studio project as independent repositories/projects.
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Software Development Toolchain Specifications}
+        \label{tab:dev_env}
+        \begin{tabularx}{\linewidth}{|l|X|}
+            \hline
+            \textbf{Parameter} & \textbf{Configuration / Version} \\ \hline
+            Operating System & Ubuntu Linux \\ \hline
+            Embedded IDE & Arduino IDE \texttt{2.3.10} (\texttt{AppImage} distribution) \\ \hline
+            Target Board Family / Module & ESP32 / \texttt{ESP32-WROOM-32} \\ \hline
+            Arduino ESP32 Core Package & \texttt{3.3.12} (installed via Arduino IDE Boards Manager) \\ \hline
+            Firmware Language / Framework & C/C++ using the Arduino framework (flashed over USB) \\ \hline
+            Android IDE & Android Studio (installed on Ubuntu, launched via app launcher) \\ \hline
+            Android Language / Package & Kotlin (\texttt{com.muditgupta.ugvcontrol}) \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \subsection{Component Responsibilities and Workflow}
+    \begin{itemize}
+        \item \textbf{ESP32 Firmware (Arduino IDE):} Initializes motor-control GPIO pins and LEDC PWM channels, establishes Bluetooth SPP communication, receives and interprets movement/speed commands, drives motor direction and speed, executes stops, monitors communication-loss conditions, and provides USB serial debug logging.
+        \item \textbf{Android Application (Android Studio):} Implements the touch interface, four-level speed presets, \texttt{en-IN} speech recognition, Bluetooth pairing/socket management, heartbeat scheduling, and APK build/installation for on-device testing.
+    \end{itemize}
+
+    \noindent \textbf{Iterative Development and Debugging Workflow:}
+    \begin{enumerate}
+        \item Modify the ESP32 firmware in Arduino IDE \texttt{2.3.10}.
+        \item Compile the firmware against ESP32 core \texttt{3.3.12}.
+        \item Upload the compiled binary to the \texttt{ESP32-WROOM-32} via micro-USB.
+        \item Modify the Android application independently in Android Studio when UI, voice, or protocol updates are required.
+        \item Build and install the updated Android APK onto the test smartphone.
+        \item Pair/connect the phone to \texttt{UGV-ESP32} over Bluetooth Classic.
+        \item Test integrated driving, speed changes, voice commands, and disconnect-stop behavior.
+        \item Debug firmware, wireless communication, or mobile UI issues independently to isolate faults quickly.
+    \end{enumerate}
+
+    \section{Hardware Interfacing and Pin Allocation}
+    \label{sec:pinout}
+    The UGV hardware uses six digital GPIOs from the ESP32: two PWM-enabled pins connected to the L293D enable lines for speed control, and four digital outputs to drive the dual H-bridge direction states. Table~\ref{tab:ugv_pin_mapping} details the complete physical wiring layout, electrical ratings, and signal routing across all subsystems.
+
+    \begin{table}[H]
+        \centering
+        \small
+        \caption{Complete System Pin Mapping and Electrical Specifications}
+        \label{tab:ugv_pin_mapping}
+        \begin{tabularx}{\linewidth}{|l|c|c|c|X|}
+            \hline
+            \textbf{Subsystem} & \textbf{ESP32 GPIO} & \textbf{L293D Pin} & \textbf{Signal Type} & \textbf{Function / Electrical Specification} \\ \hline
+            \multirow{3}{*}{\textbf{Right Motor Control}}
+            & GPIO 33 & Pin 1 (ENA) & PWM Output & Right Motor Enable ($1\text{ kHz}$, 8-bit, 0--255) \\ \cline{2-5}
+            & GPIO 13 & Pin 2 (IN1) & Digital Out & Right Motor Direction Input 1 ($3.3\text{V}$ Logic) \\ \cline{2-5}
+            & GPIO 27 & Pin 7 (IN2) & Digital Out & Right Motor Direction Input 2 ($3.3\text{V}$ Logic) \\ \hline
+            \multirow{3}{*}{\textbf{Left Motor Control}}
+            & GPIO 25 & Pin 9 (ENB) & PWM Output & Left Motor Enable ($1\text{ kHz}$, 8-bit, 0--255) \\ \cline{2-5}
+            & GPIO 26 & Pin 10 (IN3) & Digital Out & Left Motor Direction Input 3 ($3.3\text{V}$ Logic) \\ \cline{2-5}
+            & GPIO 32 & Pin 15 (IN4) & Digital Out & Left Motor Direction Input 4 ($3.3\text{V}$ Logic) \\ \hline
+            \multirow{2}{*}{\textbf{Motor Drive Terminals}}
+            & --- & Pins 3, 6 & Analog Drive & Right Motor Terminals ($V_{\text{motor}} \approx 6.1\text{V}$) \\ \cline{2-5}
+            & --- & Pins 11, 14 & Analog Drive & Left Motor Terminals ($V_{\text{motor}} \approx 6.1\text{V}$) \\ \hline
+            \multirow{3}{*}{\textbf{Power Rails \& Ground}}
+            & VIN & Pin 16 ($V_{CC1}$) & Regulated Input & Logic Bias: Regulated $5.18\text{V}$ from LM2596 \\ \cline{2-5}
+            & --- & Pin 8 ($V_{CC2}$) & Unregulated Input & Motor Output Stage: Direct $8.08\text{V}$ Battery Rail \\ \cline{2-5}
+            & GND & Pins 4, 5, 12, 13 & Ground Bus & Common Star-Ground Reference ($0\text{V}$) \\ \hline
+        \end{tabularx}
+    \end{table}
+
+    \newpage
+
+    \section{Project Reflections and Learning Outcomes}
+    \label{sec:reflections}
+
+    \subsection{A Beginner's Perspective on Embedded Systems}
+    Entering the domain of embedded robotics and microcontroller programming was entirely new territory for us. Transitioning from standard software code to hands-on embedded C++ running on the ESP32 demanded an acute understanding of how software commands directly manifest as physical electromagnetic and mechanical phenomena. We quickly learned that microcontrollers cannot simply be treated as abstract logic processors; they operate in an imperfect analog environment governed by inductive kickbacks, switching transients, and strict input threshold requirements. Configuring hardware LED PWM timers and integrating asynchronous Bluetooth polling routines allowed us to realize how every clock cycle and register write directly dictates the physical behavior of the vehicle.
+
+    \subsection{Collaborative Troubleshooting and Conceptual Growth}
+    Our troubleshooting sessions taught us that system-level bugs are an inevitable reality of embedded design. When the vehicle initially suffered from immediate Bluetooth disconnections and brownout reboots under load, our initial instinct was to search for a quick software workaround by masking internal RTC registers. Encountering processor core freezes and RF transmitter collapse demonstrated a critical engineering principle: software instructions cannot compensate for a physical deficiency of charge on a power line. We had to step back, calculate thermal dissipation limits, analyze dropout voltage barriers, and restructure the physical power architecture using an LM2596 switching regulator. Documenting each stage in LaTeX reinforced this systematic approach, enabling us to trace hardware faults, verify signal integrity, and present our technical findings rigorously.
+
+    \subsection{Hardware Frustrations and Physical Challenges}
+    Despite the satisfaction of seeing our code function, the physical assembly repeatedly challenged our patience. First and foremost was the physical breadboard layout: the ESP32 development board is wide enough to bridge an entire central trough, initially blocking access to surrounding tie-points and complicating signal routing. Physically modifying the breadboard by unclipping a lateral rail gave us the necessary clearance to seat the microcontroller firmly, eliminating loose, dangling jumper connections. Furthermore, real-world mechanical tolerances proved to be a persistent hurdle: even though both DC TT gear motors received identical PWM duty cycles, physical variations in internal gearbox friction and winding resistance forced the robot off a straight trajectory. Calibrating an empirical trim factor of $0.96$ through repetitive floor trials emphasized that embedded robotics demands continuous software compensation for imperfect mechanical hardware.
+
+    \subsection{Transitioning to a Custom Full-Stack Robotics Interface}
+    Building our own Android controller transformed the project from a basic Bluetooth-driven chassis into a complete embedded-plus-mobile robotics system. Resolving compatibility limits between the initial \texttt{DabbleESP32} BLE library and a custom RFCOMM SPP socket taught us how transport protocols, newline framing, and Android runtime permissions interact across platforms. Implementing continuous \texttt{en-IN} voice control highlighted the importance of command prioritization (evaluating \textit{stop}/\textit{halt}/\textit{freeze} first) and graceful lifecycle management (\texttt{onStop()}, \texttt{onDestroy()}, and heartbeat keep-alives). Maintaining the ESP32 firmware and Android app independently on Ubuntu Linux made debugging substantially faster and laid clean groundwork for future dual-radio Wi-Fi video integration.
+
+    \subsection{Final Thoughts and Viva Preparation}
+    Looking back as we prepare for our project viva, it is immensely rewarding to see how a collection of raw components evolved into a fully functional, untethered ground vehicle with a custom mobile controller. What began as basic circuit diagrams and separate software routines grew into an integrated system combining hardware PWM regulation, dual-rail power isolation, Bluetooth Classic SPP teleoperation, dynamic throttle control, voice operation, and fail-safe disconnect stopping. All the frustration spent tracing brownouts, trimming potentiometers, uncoupling breadboard rails, and debugging Android permissions dissipated the moment the chassis smoothly responded to both touch and voice commands across the floor.
+
+    \newpage
+
+    \section{Teamwork and Acknowledgements}
+    \label{sec:teamwork}
+
+    \subsection*{Reflections on Teamwork}
+    The successful implementation and upgrade of this Unmanned Ground Vehicle was the direct outcome of focused teamwork, shared responsibility, and constant technical communication. Bridging physical mechanical assembly, breadboard electronics, low-level ESP32 firmware, custom Android application development, and wireless safety protocols required a clear division of tasks. Our workflow capitalized on individual strengths across bench voltage calibration, power rail isolation, motor PWM tuning, SPP serial protocol design, and Kotlin UI/voice integration. When encountering complex system failures---such as brownout resets during motor commutation, trajectory drift during floor trials, or BLE-to-SPP protocol mismatches---we held collective troubleshooting sessions to test hypotheses methodically.
+
+    \subsection*{Acknowledgements}
+    As a two-person team, we wish to express our sincere gratitude to everyone who contributed to the realization of this project:
+    \begin{itemize}
+        \item \textbf{Project Advisors \& Instructors:} For outlining the clear engineering objectives of the UGV assignment, providing foundational technical guidance, and encouraging independent circuit and software problem-solving.
+        \item \textbf{Lab Staff \& Teaching Assistants:} For facilitating access to the electrical laboratory facilities, diagnostic tools, digital multimeters, and chassis hardware kits.
+        \item \textbf{Artificial Intelligence Tools:} For serving as an efficient thought partner and documentation accelerator, assisting in rapid syntax verification, register exploration, protocol design, and LaTeX document structuring.
+        \item \textbf{Peers \& Classmates:} For sharing valuable feedback during untethered floor driving sessions and assisting in real-time velocity observations during speed trim calibration.
+    \end{itemize}
+
+\end{document}
